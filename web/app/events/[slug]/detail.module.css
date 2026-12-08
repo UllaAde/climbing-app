@@ -63,6 +63,12 @@
 
 .facts dt { color: var(--muted); font-size: 0.85rem; }
 .facts dd { margin: 0; font-size: 1.2rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.emergencyLink {
+  margin: 0;
+  padding: 1rem clamp(1.25rem, 5vw, 3rem);
+  border-bottom: 1px solid var(--line);
+}
+.emergencyLink a { color: #813c29; font-weight: 650; text-underline-offset: 0.22em; }
 .description { max-width: 68ch; margin: 0; padding: 1.25rem clamp(1.25rem, 5vw, 3rem); }
 .mapSection { padding: 1rem clamp(1.25rem, 5vw, 3rem) clamp(1.25rem, 5vw, 3rem); }
 .sectionHeading {

@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from database import get_db, init_db
 from auth import SECURE_COOKIES, hash_password, verify_password, create_token, decode_token
-from models import AuthRequest, FavoriteRequest
+from models import AuthRequest, FavoriteRequest, ForumReplyRequest, ForumTopicRequest, PasswordChangeRequest, ProfileRequest
 from sync import fetch_events
 from typing import Optional
 
@@ -23,6 +23,8 @@ registration_window = 60
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
+    if request.url.path == "/api/me/password":
+        return JSONResponse(status_code=422, content={"detail": "Check the current and new password fields."})
     if request.url.path in {"/api/register", "/api/login"}:
         message = "Enter a valid email address and password."
         return JSONResponse(status_code=422, content={"detail": message})
@@ -58,9 +60,7 @@ def startup():
     init_db()
 
 
-@app.post("/api/register", dependencies=[Depends(limit_registration)])
-def register(data: AuthRequest, response: Response):
-    password = data.password
+def validate_new_password(password: str):
     if not all((
         8 <= len(password) <= 20,
         any("A" <= char <= "Z" for char in password),
@@ -69,6 +69,11 @@ def register(data: AuthRequest, response: Response):
         any(category(char)[0] in "PS" for char in password),
     )):
         raise HTTPException(422, "Use 8–20 characters with an uppercase letter, a lowercase letter, a number, and a symbol.")
+
+
+@app.post("/api/register", dependencies=[Depends(limit_registration)])
+def register(data: AuthRequest, response: Response):
+    validate_new_password(data.password)
     password_hash = hash_password(data.password)
     conn = get_db()
     try:
@@ -127,6 +132,62 @@ def me(user_id: int = Depends(current_user)):
     ).fetchone()
     conn.close()
     return dict(user)
+
+
+@app.get("/api/me/profile")
+def get_profile(response: Response, user_id: int = Depends(current_user)):
+    response.headers["Cache-Control"] = "no-store"
+    conn = get_db()
+    try:
+        profile = conn.execute("""
+            SELECT display_name, location, bio, avatar FROM user_profiles WHERE user_id = ?
+        """, (user_id,)).fetchone()
+        return dict(profile) if profile else ProfileRequest().model_dump()
+    finally:
+        conn.close()
+
+
+@app.put("/api/me/profile")
+def update_profile(data: ProfileRequest, user_id: int = Depends(current_user)):
+    conn = get_db()
+    try:
+        with conn:
+            if not conn.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone():
+                raise HTTPException(401, "Please log in again.")
+            conn.execute("""
+                INSERT INTO user_profiles (user_id, display_name, location, bio, avatar)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(user_id) DO UPDATE SET
+                    display_name = excluded.display_name,
+                    location = excluded.location,
+                    bio = excluded.bio,
+                    avatar = excluded.avatar
+            """, (user_id, data.display_name, data.location, data.bio, data.avatar))
+        return data.model_dump()
+    finally:
+        conn.close()
+
+
+@app.put("/api/me/password")
+def change_password(data: PasswordChangeRequest, user_id: int = Depends(current_user)):
+    validate_new_password(data.new_password)
+    if data.current_password == data.new_password:
+        raise HTTPException(422, "Choose a password different from your current password.")
+    conn = get_db()
+    try:
+        account = conn.execute("SELECT password_hash FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not account or not verify_password(data.current_password, account["password_hash"]):
+            raise HTTPException(400, "Current password is incorrect.")
+        new_hash = hash_password(data.new_password)
+        with conn:
+            updated = conn.execute("""
+                UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?
+            """, (new_hash, user_id, account["password_hash"]))
+            if updated.rowcount != 1:
+                raise HTTPException(409, "Your password changed. Try again with your current password.")
+        return {"ok": True}
+    finally:
+        conn.close()
 
 
 @app.get("/api/events")
@@ -189,3 +250,65 @@ def remove_favorite(event_id: int, user_id: int = Depends(current_user)):
 async def sync():
     count = await fetch_events()
     return {"ok": True, "count": count}
+
+
+def forum_member(response: Response, user_id: int = Depends(current_user)):
+    response.headers["Cache-Control"] = "no-store"
+    conn = get_db(check_same_thread=False)
+    try:
+        if not conn.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone():
+            raise HTTPException(401, "Please log in again.")
+        yield conn, user_id
+    finally:
+        conn.close()
+
+
+@app.get("/api/forum/topics")
+def forum_topics(member=Depends(forum_member)):
+    conn, _ = member
+    rows = conn.execute("""
+        SELECT t.id, t.title, t.category, t.user_id, t.created_at,
+               COUNT(r.id) AS reply_count
+        FROM forum_topics t
+        LEFT JOIN forum_replies r ON r.topic_id = t.id
+        GROUP BY t.id
+        ORDER BY COALESCE(MAX(r.created_at), t.created_at) DESC, t.id DESC
+    """).fetchall()
+    return [dict(row) for row in rows]
+
+
+@app.post("/api/forum/topics", status_code=201)
+def create_forum_topic(data: ForumTopicRequest, member=Depends(forum_member)):
+    conn, user_id = member
+    with conn:
+        topic = conn.execute("""
+            INSERT INTO forum_topics (user_id, category, title, body)
+            VALUES (?, ?, ?, ?)
+        """, (user_id, data.category, data.title, data.body))
+    return {"id": topic.lastrowid}
+
+
+@app.get("/api/forum/topics/{topic_id}")
+def forum_topic(topic_id: int, member=Depends(forum_member)):
+    conn, _ = member
+    topic = conn.execute("SELECT * FROM forum_topics WHERE id = ?", (topic_id,)).fetchone()
+    if not topic:
+        raise HTTPException(404, "Discussion not found.")
+    replies = conn.execute("""
+        SELECT id, user_id, body, created_at FROM forum_replies
+        WHERE topic_id = ? ORDER BY id
+    """, (topic_id,)).fetchall()
+    return {**dict(topic), "replies": [dict(reply) for reply in replies]}
+
+
+@app.post("/api/forum/topics/{topic_id}/replies", status_code=201)
+def create_forum_reply(topic_id: int, data: ForumReplyRequest, member=Depends(forum_member)):
+    conn, user_id = member
+    with conn:
+        if not conn.execute("SELECT id FROM forum_topics WHERE id = ?", (topic_id,)).fetchone():
+            raise HTTPException(404, "Discussion not found.")
+        reply = conn.execute("""
+            INSERT INTO forum_replies (topic_id, user_id, body)
+            VALUES (?, ?, ?) RETURNING id, user_id, body, created_at
+        """, (topic_id, user_id, data.body)).fetchone()
+    return dict(reply)

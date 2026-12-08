@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+const nextServer = { target: 'http://localhost:3000', changeOrigin: true, ws: true };
+
 export default defineConfig({
   plugins: [react()],
   server: {
@@ -10,6 +12,9 @@ export default defineConfig({
         target: 'http://localhost:8000',
         changeOrigin: true,
       },
+      '/events': nextServer,
+      '/emergency': nextServer,
+      '/_next': nextServer,
     },
   },
 });

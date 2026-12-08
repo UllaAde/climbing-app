@@ -1,5 +1,5 @@
-﻿import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { auth } from '../api';
 
 const passwordRules = [
@@ -21,6 +21,7 @@ export default function Login({ setUser }) {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
+  const { state } = useLocation();
   const choosingPassword = step === 'password';
 
   function changeStep(nextStep) {
@@ -66,6 +67,7 @@ export default function Login({ setUser }) {
   return (
     <form key={step} onSubmit={submit} className="form">
       <h1>{step === 'login' ? 'Log in' : choosingPassword ? 'Create a password' : 'Create an account'}</h1>
+      {step === 'login' && state?.sessionExpired && <p role="status">Your session ended. Log in again to continue to your account.</p>}
       {error && <p role="alert">{error}</p>}
       {choosingPassword ? (
         <p className="signup-email">{email}</p>

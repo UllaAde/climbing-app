@@ -1,15 +1,27 @@
-﻿import { useEffect, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { events, favorites } from '../api';
 import EventCard from '../components/EventCard';
+import AccountProfile from '../components/AccountProfile';
 
-export default function Account({ user }) {
+export default function Account({ user, setUser }) {
+  const navigate = useNavigate();
+  const onSessionExpired = useCallback(() => {
+    setUser(null);
+    navigate('/login', { replace: true, state: { sessionExpired: true } });
+  }, [navigate, setUser]);
+
   if (user === undefined) return <p role="status">Checking your session…</p>;
   if (!user) return <Navigate to="/login" replace />;
-  return <Favorites key={user.id} email={user.email} />;
+  return (
+    <div className="account" key={user.id}>
+      <AccountProfile email={user.email} onSessionExpired={onSessionExpired} />
+      <Favorites onSessionExpired={onSessionExpired} />
+    </div>
+  );
 }
 
-function Favorites({ email }) {
+function Favorites({ onSessionExpired }) {
   const [saved, setSaved] = useState(null);
   const [catalog, setCatalog] = useState(null);
   const [search, setSearch] = useState('');
@@ -27,11 +39,13 @@ function Favorites({ email }) {
         setSaved(items);
         setCatalog(areas);
       })
-      .catch(() => {
-        if (active) setError('Could not load your favorites and the catalog.');
+      .catch(failure => {
+        if (!active) return;
+        if (failure.status === 401) onSessionExpired();
+        else setError('Could not load your favorites and the catalog.');
       });
     return () => { active = false; };
-  }, [retry]);
+  }, [retry, onSessionExpired]);
 
   const savedIds = new Set(saved?.map(area => area.id));
   const available = catalog?.filter(area => !savedIds.has(area.id)) ?? [];
@@ -57,17 +71,16 @@ function Favorites({ email }) {
         setSelected('');
         setNotice(`Saved ${area.title} to favorites.`);
       }
-    } catch {
-      setError(`Could not update favorites for ${area.title}. Try again.`);
+    } catch (failure) {
+      if (failure.status === 401) onSessionExpired();
+      else setError(`Could not update favorites for ${area.title}. Try again.`);
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <section className="account">
-      <h1 className="page-title">Account</h1>
-      <p className="page-subtitle">{email}</p>
+    <section>
       <div className="account__heading">
         <h2>Favorites{saved && ` (${saved.length})`}</h2>
         <Link to="/">Browse catalog</Link>

@@ -14,7 +14,7 @@ export default function EventCard({ event }) {
 
   return (
     <a
-      href={`http://localhost:3000/events/${event.slug}`}
+      href={`/events/${encodeURIComponent(event.slug)}`}
       className="card"
       aria-labelledby={titleId}
     >

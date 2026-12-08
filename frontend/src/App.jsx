@@ -5,6 +5,7 @@ import Home from './pages/Home';
 import Login from './pages/Login';
 import Account from './pages/Account';
 import Weather from './pages/Weather';
+import Forum from './pages/Forum';
 import { auth } from './api';
 
 function Layout({ children }) {
@@ -35,7 +36,9 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/weather" element={<Weather />} />
           <Route path="/login" element={<Login setUser={setUser} />} />
-          <Route path="/account" element={<Account user={user} />} />
+          <Route path="/account" element={<Account user={user} setUser={setUser} />} />
+          <Route path="/forum" element={<Forum user={user} />} />
+          <Route path="/forum/:topicId" element={<Forum user={user} />} />
         </Routes>
       </Layout>
     </BrowserRouter>

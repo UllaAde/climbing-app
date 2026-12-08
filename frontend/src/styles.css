@@ -60,6 +60,7 @@ button:disabled, select:disabled { cursor: default; opacity: 0.58; }
   border-bottom: 2px solid transparent;
 }
 .header nav a[aria-current], .header nav :is(a, button):hover { border-bottom-color: var(--rust); }
+.header__toggle { display: none; }
 
 .hero {
   display: grid;
@@ -170,17 +171,69 @@ button:disabled, select:disabled { cursor: default; opacity: 0.58; }
 .password-rules__met { color: #265c36; font-weight: 650; }
 
 .account, .weather-page { max-width: 62rem; margin-inline: auto; }
+.forum { max-width: 48rem; margin-inline: auto; overflow-wrap: anywhere; }
+.forum h1 { margin-block: 0.35rem 0.6rem; }
+.forum h2 { font-size: 1.65rem; }
+.forum > p { margin-bottom: 0.9rem; }
+.forum__topics { list-style: none; margin-block: 1.25rem; padding: 0; border-top: 1px solid var(--line); }
+.forum__topics li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.forum__topics a { font-weight: 650; }
+.forum__category { color: var(--rust); font-size: 0.8rem; font-weight: 650; }
+.forum__meta { color: var(--muted); font-size: 0.875rem; }
+.forum__post, .forum__form {
+  margin-block: 1rem;
+  padding: clamp(0.9rem, 3vw, 1.4rem);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.forum__body { margin-top: 0.65rem; white-space: pre-wrap; }
+.forum__form { display: grid; gap: 0.9rem; }
+.forum__form label { display: grid; gap: 0.3rem; }
+.forum__form :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  padding: 0.6rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+.forum__form textarea { resize: vertical; }
+.forum__form button { justify-self: start; }
+.forum [role="alert"] { color: var(--rust); }
 .account__heading { margin-top: 2rem; }
 .account__heading h2 { font-size: 2rem; }
 .account__controls { display: flex; flex-wrap: wrap; align-items: end; gap: 0.65rem; margin-block: 1rem; }
 .account__controls label, .account__search { display: grid; gap: 0.4rem; width: min(100%, 24rem); }
 .account__search { margin-bottom: 1rem; }
 .account__favorite { display: grid; grid-template-rows: 1fr auto; gap: 0.4rem; min-width: 0; }
+.profile-panel { margin-top: 1rem; padding: clamp(0.9rem, 3vw, 1.5rem); border: 1px solid var(--line); background: var(--surface); overflow-wrap: anywhere; }
+.profile-panel summary { cursor: pointer; font-weight: 650; color: var(--green); }
+.profile-panel__summary { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
+.profile-panel__summary > div { flex: 1 1 12rem; min-width: 0; }
+.profile-panel__summary h2 { font-size: 1.85rem; margin-bottom: 0.2rem; }
+.profile-avatar { display: grid; place-items: center; width: 4.5rem; height: 4.5rem; border-radius: 50%; background: var(--green); color: var(--surface); font: 2rem var(--serif); object-fit: cover; }
+.profile-panel__bio { margin-top: 0.8rem; white-space: pre-wrap; }
+.profile-panel > [role] { margin-top: 0.75rem; }
+.profile-form { display: grid; gap: 0.85rem; max-width: 36rem; margin-top: 1rem; }
+.profile-form label { display: grid; gap: 0.3rem; min-width: 0; }
+.profile-form textarea { width: 100%; padding: 0.5rem 0.8rem; resize: vertical; font: inherit; background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.profile-form__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.profile-form > button { justify-self: start; }
+#account-password-rules { color: var(--muted); font-size: 0.875rem; }
 
 .weather-intro__text { max-width: 56ch; color: var(--muted); margin-block: 0.65rem 1.25rem; }
 .weather-search__icon { display: none; }
 .weather-error { margin-block: 1rem; }
-.weather-content { display: grid; gap: 1.15rem; margin-top: 1.5rem; }
+.weather-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.15rem; margin-top: 1.5rem; }
 .weather-now { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; border-top: 4px solid var(--green); background: #e7ebdf; padding: clamp(1rem, 3vw, 2rem); }
 .weather-now__location { font-size: clamp(1.8rem, 4vw, 3rem); overflow-wrap: anywhere; margin-block: 0.3rem; }
 .weather-now__label, .weather-now__wind { color: var(--muted); }
@@ -200,8 +253,35 @@ button:disabled, select:disabled { cursor: default; opacity: 0.58; }
 
 @media (max-width: 44rem) {
   .header, .home, .container { width: calc(100% - 2rem); }
-  .header { padding-block: 0.65rem; }
-  .header nav { column-gap: 0.8rem; font-size: 0.9rem; }
+  .header { padding-block: 0.55rem; min-height: 0; }
+  .header__toggle {
+    display: block;
+    min-height: 44px;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--green);
+  }
+  .header nav { display: none; }
+  .header nav.header__nav--open {
+    display: grid;
+    flex-basis: 100%;
+    gap: 0;
+  }
+  .header nav a, .header nav button {
+    min-height: 44px;
+    width: 100%;
+    padding: 0.6rem 0.5rem;
+    text-align: left;
+  }
+  .header nav a[aria-current] { background: #e7ebdf; }
   .hero { grid-template-columns: 1fr; margin-block: 1rem 2rem; }
   .hero-photo { height: clamp(12rem, 55vw, 20rem); min-height: 0; }
+  .filter-btn, .sort-bar select, .search-bar button, .weather-search button,
+  .form button, .form input, .account :is(input, select), .forum__form :is(input, select, textarea) {
+    min-height: 44px;
+  }
+  .sort-bar select, .search-bar input, .weather-search input { font-size: 1rem; }
+  .account .page-subtitle { overflow-wrap: anywhere; }
+  .account__controls > button, .forum__form > button { width: 100%; }
 }

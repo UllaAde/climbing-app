@@ -87,6 +87,8 @@ export default async function EventPage({ params }) {
           )}
         </dl>
 
+        <p className={styles.emergencyLink}><Link href="/emergency">Emergency services and safety guide</Link></p>
+
         {event.description && <p className={styles.description}>{event.description}</p>}
 
         {hasCoords && (
