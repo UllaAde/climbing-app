@@ -1,34 +1,125 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { favorites } from '../api';
+﻿import { useEffect, useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
+import { events, favorites } from '../api';
+import EventCard from '../components/EventCard';
 
 export default function Account({ user }) {
-  const [favs, setFavs] = useState([]);
-  const navigate = useNavigate();
+  if (user === undefined) return <p role="status">Checking your session…</p>;
+  if (!user) return <Navigate to="/login" replace />;
+  return <Favorites key={user.id} email={user.email} />;
+}
+
+function Favorites({ email }) {
+  const [saved, setSaved] = useState(null);
+  const [catalog, setCatalog] = useState(null);
+  const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    if (!user) { navigate('/login'); return; }
-    favorites.list().then(setFavs);
-  }, [user]);
+    let active = true;
+    Promise.all([favorites.list(), events.list()])
+      .then(([items, areas]) => {
+        if (!active) return;
+        setSaved(items);
+        setCatalog(areas);
+      })
+      .catch(() => {
+        if (active) setError('Could not load your favorites and the catalog.');
+      });
+    return () => { active = false; };
+  }, [retry]);
 
-  if (!user) return null;
+  const savedIds = new Set(saved?.map(area => area.id));
+  const available = catalog?.filter(area => !savedIds.has(area.id)) ?? [];
+  const visible = saved?.filter(area =>
+    [area.title, area.country, area.region, area.location].some(value =>
+      value?.toLowerCase().includes(search.trim().toLowerCase())
+    )
+  ) ?? [];
+
+  async function update(area, remove = false) {
+    if (!area || busy) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      if (remove) {
+        await favorites.remove(area.id);
+        setSaved(items => items.filter(item => item.id !== area.id));
+        setNotice(`Removed ${area.title} from favorites.`);
+      } else {
+        await favorites.add(area.id);
+        setSaved(items => [...items, area]);
+        setSelected('');
+        setNotice(`Saved ${area.title} to favorites.`);
+      }
+    } catch {
+      setError(`Could not update favorites for ${area.title}. Try again.`);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
-    <div>
-      <h1 className="page-title">👤 Account</h1>
-      <p className="page-subtitle">{user.email}</p>
+    <section className="account">
+      <h1 className="page-title">Account</h1>
+      <p className="page-subtitle">{email}</p>
+      <div className="account__heading">
+        <h2>Favorites{saved && ` (${saved.length})`}</h2>
+        <Link to="/">Browse catalog</Link>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <p role="status" hidden={!notice}>{notice}</p>
 
-      <h2 className="page-subtitle">Favorites</h2>
-
-      {favs.length === 0 ? (
-        <p className="empty">No favorites yet. Add some from the catalog.</p>
+      {saved === null ? (
+        error ? <button className="filter-btn" onClick={() => {
+          setError('');
+          setRetry(attempt => attempt + 1);
+        }}>Try again</button> : <p role="status">Loading favorites…</p>
       ) : (
-        <div className="favorites-list">
-          {favs.map(f => (
-            <div key={f.id} className="favorite-item">{f.title}</div>
-          ))}
-        </div>
+        <>
+          <form className="account__controls" onSubmit={event => {
+            event.preventDefault();
+            update(available.find(area => String(area.id) === selected));
+          }}>
+            <label>
+              Add a climbing area
+              <select value={selected} onChange={event => setSelected(event.target.value)} disabled={busy || !available.length}>
+                <option value="">{available.length ? 'Choose an area' : 'No areas available to add'}</option>
+                {available.map(area => <option key={area.id} value={area.id}>{area.title}</option>)}
+              </select>
+            </label>
+            <button type="submit" className="filter-btn" disabled={busy || !selected}>Save to favorites</button>
+          </form>
+
+          {saved.length > 0 && (
+            <label className="account__search">
+              Search favorites by name or location
+              <input type="search" value={search} onChange={event => setSearch(event.target.value)} />
+            </label>
+          )}
+
+          {visible.length ? (
+            <div className="grid">
+              {visible.map(area => (
+                <div key={area.id} className="account__favorite">
+                  <EventCard event={area} />
+                  <button type="button" className="filter-btn" disabled={busy}
+                    aria-label={`Remove ${area.title} from favorites`} onClick={() => update(area, true)}>
+                    Remove from favorites
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p>{saved.length ? 'No favorites match your search.' : 'No favorites yet. Choose a climbing area to get started.'}</p>
+          )}
+        </>
       )}
-    </div>
+    </section>
   );
 }

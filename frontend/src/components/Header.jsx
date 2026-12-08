@@ -1,19 +1,8 @@
-import { Link, useNavigate } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { auth } from '../api';
 
 export default function Header({ user, setUser }) {
   const navigate = useNavigate();
-  const [scrolled, setScrolled] = useState(false);
-
-  useEffect(() => {
-    function onScroll() {
-      setScrolled(window.scrollY > 50);
-    }
-    window.addEventListener('scroll', onScroll);
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
   async function logout() {
     await auth.logout();
     setUser(null);
@@ -21,7 +10,7 @@ export default function Header({ user, setUser }) {
   }
 
   return (
-    <header className={`header ${scrolled ? 'scrolled' : ''}`}>
+    <header className="header">
       <Link to="/" className="logo">
         <svg className="logo__icon" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <path
@@ -34,15 +23,16 @@ export default function Header({ user, setUser }) {
         </svg>
         <span className="logo__text">SUMMIT</span>
       </Link>
-      <nav>
-        <Link to="/weather">WEATHER</Link>
+      <nav aria-label="Main navigation">
+        <NavLink to="/" end>Catalog</NavLink>
+        <NavLink to="/weather">Weather</NavLink>
         {user ? (
           <>
-            <Link to="/account">Account</Link>
+            <NavLink to="/account">Account</NavLink>
             <button onClick={logout}>Log out</button>
           </>
         ) : (
-          <Link to="/login">Log in</Link>
+          <NavLink to="/login">Log in</NavLink>
         )}
       </nav>
     </header>

@@ -133,6 +133,7 @@ export default function Weather() {
         <input
           type="text"
           placeholder="Search city or country"
+          aria-label="Search city or country"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
@@ -143,7 +144,7 @@ export default function Weather() {
         </button>
       </div>
 
-      {message && <div className="weather-error">{message}</div>}
+      {message && <div className="weather-error" role="alert">{message}</div>}
 
       {data && advice && (
         <div className="weather-content">

@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 
-export default function BackButton() {
+export default function BackButton({ className }) {
   const router = useRouter();
 
   function handleBack() {
@@ -18,19 +18,7 @@ export default function BackButton() {
   return (
     <button
       onClick={handleBack}
-      style={{
-        background: 'none',
-        border: 'none',
-        color: '#f97316',
-        fontSize: '0.95rem',
-        fontWeight: 500,
-        cursor: 'pointer',
-        padding: 0,
-        fontFamily: 'inherit',
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '0.4rem',
-      }}
+      className={className}
     >
       ← Back to catalog
     </button>

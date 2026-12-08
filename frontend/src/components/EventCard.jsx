@@ -1,47 +1,37 @@
-export default function EventCard({ event }) {
-  const isArea = event.type === 'climbing_area';
-  const typeLabel = isArea ? 'Climbing Area' : 'Crag';
-  const typeColor = isArea ? 'var(--accent)' : '#8b92a5';
+﻿import { useId } from 'react';
 
-  const location = [event.country, event.region, event.location]
-    .filter(Boolean)
-    .join(' · ');
+const routeCount = new Intl.NumberFormat('en');
+
+export default function EventCard({ event }) {
+  const titleId = useId();
+  const typeLabel = event.type === 'climbing_area' ? 'Climbing area' : 'Crag';
+  const location = [...new Set([event.location, event.region, event.country].filter(Boolean))].join(' · ');
+  const hasCoordinates = Number.isFinite(event.lat) && Number.isFinite(event.lng);
+  const position = hasCoordinates
+    ? `${Math.abs(event.lat).toFixed(2)}° ${event.lat < 0 ? 'S' : 'N'}, ${Math.abs(event.lng).toFixed(2)}° ${event.lng < 0 ? 'W' : 'E'}`
+    : '';
+  const count = event.routes_count;
 
   return (
     <a
       href={`http://localhost:3000/events/${event.slug}`}
       className="card"
-      style={{ '--card-accent': typeColor }}
+      aria-labelledby={titleId}
     >
-      <div className="card__top">
-        <span className="card__type">{typeLabel}</span>
-        <span className="card__arrow" aria-hidden="true">→</span>
+      <div className="card__body">
+        <p className="card__type">{typeLabel}</p>
+        <h3 id={titleId} className="card__title">{event.title}</h3>
+        <p className="card__location">{location || position || 'Location unavailable'}</p>
       </div>
-
-      <h3 className="card__title">{event.title}</h3>
-
-      {location && (
-        <p className="card__location">
-          <span className="card__location-icon" aria-hidden="true">◉</span>
-          {location}
+      <div className="card__footer">
+        <p className="card__routes">
+          {count == null ? 'Route count unavailable' : (
+            <>
+              <strong>{routeCount.format(count)}</strong> {count === 1 ? 'route listed' : 'routes listed'}
+            </>
+          )}
         </p>
-      )}
-
-      <div className="card__meta">
-        {event.routes_count != null && (
-          <div className="card__meta-item">
-            <span className="card__meta-value">{event.routes_count}</span>
-            <span className="card__meta-label">routes</span>
-          </div>
-        )}
-        {event.lat && event.lng && (
-          <div className="card__meta-item">
-            <span className="card__meta-value">
-              {Number(event.lat).toFixed(2)}, {Number(event.lng).toFixed(2)}
-            </span>
-            <span className="card__meta-label">coordinates</span>
-          </div>
-        )}
+        <span className="card__details" aria-hidden="true">Details <span>&rarr;</span></span>
       </div>
     </a>
   );

@@ -12,8 +12,8 @@ export default function RootLayout({ children }) {
       <body style={{
         margin: 0,
         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
-        background: '#0f1117',
-        color: '#e8eaed',
+        background: '#f5f1e8',
+        color: '#24291f',
         minHeight: '100vh',
       }}>
         {children}

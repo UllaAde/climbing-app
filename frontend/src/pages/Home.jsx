@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { events } from '../api';
 import EventCard from '../components/EventCard';
 
@@ -9,7 +9,6 @@ export default function Home() {
   const [difficulty, setDifficulty] = useState('all');
   const [sortBy, setSortBy] = useState('routes');
   const [loading, setLoading] = useState(true);
-  const catalogRef = useRef(null);
 
   useEffect(() => {
     events.list()
@@ -54,37 +53,22 @@ export default function Home() {
     { key: 'hard', label: 'Large (20+)' },
   ];
 
-  function scrollToCatalog() {
-    catalogRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }
-
   return (
-    <div className="home">
+    <main className="home">
       <section className="hero">
-        <div className="hero-overlay" />
         <div className="hero-content">
-          <h1 className="hero-title">
-            Discover climbing areas
-          </h1>
-          <p className="hero-subtitle">
-            Find the rock. Plan the trip. Climb.
-          </p>
-          <button className="hero-search" onClick={scrollToCatalog}>
-            <svg className="hero-search__icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
-              <line x1="16" y1="16" x2="21" y2="21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
-            <span className="hero-search__text">Discover climbing areas</span>
-            <span className="hero-search__arrow">↓</span>
-          </button>
+          <h1>Find your next crag.</h1>
+          <p>Browse climbing areas, compare route counts, and check the forecast before you go.</p>
+          <a className="hero-link" href="#catalog">Browse climbing areas <span aria-hidden="true">?</span></a>
         </div>
+        <img src="/home-photo.jpg" className="hero-photo" alt="" fetchPriority="high" />
       </section>
 
-      <section className="catalog" ref={catalogRef}>
-        <div className="catalog-header">
-          <h2 className="catalog-title">Climbing Areas and Crags</h2>
-          <p className="catalog-subtitle">Browse by type and find your next adventure</p>
-        </div>
+      <section className="catalog" id="catalog">
+        <header className="catalog-header">
+          <h2>Climbing areas</h2>
+          {!loading && <p>{filtered.length} of {list.length} areas</p>}
+        </header>
 
         <div className="search-bar">
           <svg className="search-bar__icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -93,7 +77,8 @@ export default function Home() {
           </svg>
           <input
             type="text"
-            placeholder="Search by name..."
+            placeholder="Search by area name"
+            aria-label="Search by area name"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="search-bar__input"
@@ -134,8 +119,9 @@ export default function Home() {
         </div>
 
         <div className="sort-bar">
-          <label className="sort-bar__label">Sort by:</label>
+          <label className="sort-bar__label" htmlFor="catalog-sort">Sort by:</label>
           <select
+            id="catalog-sort"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
             className="sort-bar__select"
@@ -161,6 +147,6 @@ export default function Home() {
           <p className="empty">No climbing areas match your filters.</p>
         )}
       </section>
-    </div>
+    </main>
   );
 }

@@ -1,20 +1,35 @@
 import bcrypt
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from hashlib import sha256
+from os import getenv
+from secrets import token_urlsafe
 from jose import jwt, JWTError
 
-SECRET = "change-me-in-production"
+SECURE_COOKIES = getenv("COOKIE_SECURE") == "1"
+SECRET = getenv("SESSION_SECRET")
+if SECRET and (len(SECRET) < 32 or SECRET == "change-me-in-production"):
+    raise RuntimeError("SESSION_SECRET must contain at least 32 characters.")
+if SECURE_COOKIES and not SECRET:
+    raise RuntimeError("Set SESSION_SECRET when COOKIE_SECURE=1.")
+SECRET = SECRET or token_urlsafe(48)
 ALGORITHM = "HS256"
+PASSWORD_HASH_PREFIX = "bcrypt-sha256:"
 
 def hash_password(password: str) -> str:
-    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+    digest = sha256(password.encode()).hexdigest().encode("ascii")
+    return PASSWORD_HASH_PREFIX + bcrypt.hashpw(digest, bcrypt.gensalt()).decode()
 
 def verify_password(password: str, hashed: str) -> bool:
-    return bcrypt.checkpw(password.encode(), hashed.encode())
+    if hashed.startswith(PASSWORD_HASH_PREFIX):
+        digest = sha256(password.encode()).hexdigest().encode("ascii")
+        return bcrypt.checkpw(digest, hashed.removeprefix(PASSWORD_HASH_PREFIX).encode())
+    encoded = password.encode()
+    return len(encoded) <= 72 and bcrypt.checkpw(encoded, hashed.encode())
 
 def create_token(user_id: int) -> str:
     payload = {
         "sub": str(user_id),
-        "exp": datetime.utcnow() + timedelta(days=7)
+        "exp": datetime.now(timezone.utc) + timedelta(days=7)
     }
     return jwt.encode(payload, SECRET, algorithm=ALGORITHM)
 

@@ -1,12 +1,49 @@
-from fastapi import FastAPI, HTTPException, Depends, Cookie, Response
+from collections import defaultdict
+from sqlite3 import IntegrityError
+from threading import Lock
+from time import monotonic
+from unicodedata import category
+
+from fastapi import FastAPI, HTTPException, Depends, Cookie, Request, Response
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from database import get_db, init_db
-from auth import hash_password, verify_password, create_token, decode_token
+from auth import SECURE_COOKIES, hash_password, verify_password, create_token, decode_token
 from models import AuthRequest, FavoriteRequest
 from sync import fetch_events
 from typing import Optional
 
 app = FastAPI()
+registration_attempts = defaultdict(list)
+registration_lock = Lock()
+registration_window = 60
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    if request.url.path in {"/api/register", "/api/login"}:
+        message = "Enter a valid email address and password."
+        return JSONResponse(status_code=422, content={"detail": message})
+    return await request_validation_exception_handler(request, exc)
+
+
+def limit_registration(request: Request):
+    client = request.client.host if request.client else "unknown"
+    with registration_lock:
+        now = monotonic()
+        for address, attempts in list(registration_attempts.items()):
+            if now - attempts[-1] >= registration_window:
+                del registration_attempts[address]
+        attempts = registration_attempts[client]
+        attempts[:] = [attempt for attempt in attempts if now - attempt < registration_window]
+        if len(attempts) >= 5:
+            raise HTTPException(
+                429, "Too many registration attempts. Try again in a minute.",
+                headers={"Retry-After": str(registration_window)},
+            )
+        attempts.append(now)
 
 app.add_middleware(
     CORSMiddleware,
@@ -21,23 +58,33 @@ def startup():
     init_db()
 
 
-@app.post("/api/register")
+@app.post("/api/register", dependencies=[Depends(limit_registration)])
 def register(data: AuthRequest, response: Response):
+    password = data.password
+    if not all((
+        8 <= len(password) <= 20,
+        any("A" <= char <= "Z" for char in password),
+        any("a" <= char <= "z" for char in password),
+        any("0" <= char <= "9" for char in password),
+        any(category(char)[0] in "PS" for char in password),
+    )):
+        raise HTTPException(422, "Use 8–20 characters with an uppercase letter, a lowercase letter, a number, and a symbol.")
+    password_hash = hash_password(data.password)
     conn = get_db()
     try:
         cur = conn.execute(
             "INSERT INTO users (email, password_hash) VALUES (?, ?)",
-            (data.email, hash_password(data.password))
+            (data.email, password_hash)
         )
         conn.commit()
         user_id = cur.lastrowid
-    except:
-        raise HTTPException(400, "Email already taken")
+    except IntegrityError:
+        raise HTTPException(409, "Could not create an account with that email address.")
     finally:
         conn.close()
 
     token = create_token(user_id)
-    response.set_cookie("token", token, httponly=True, samesite="lax")
+    response.set_cookie("token", token, httponly=True, samesite="lax", secure=SECURE_COOKIES)
     return {"ok": True}
 
 
@@ -53,13 +100,13 @@ def login(data: AuthRequest, response: Response):
         raise HTTPException(401, "Invalid email or password")
 
     token = create_token(user["id"])
-    response.set_cookie("token", token, httponly=True, samesite="lax")
+    response.set_cookie("token", token, httponly=True, samesite="lax", secure=SECURE_COOKIES)
     return {"ok": True}
 
 
 @app.post("/api/logout")
 def logout(response: Response):
-    response.delete_cookie("token")
+    response.delete_cookie("token", httponly=True, samesite="lax", secure=SECURE_COOKIES)
     return {"ok": True}
 
 

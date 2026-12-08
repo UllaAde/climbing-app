@@ -6,7 +6,12 @@ export async function api(path, options = {}) {
     headers: { 'Content-Type': 'application/json' },
     ...options,
   });
-  if (!res.ok) throw new Error(await res.text());
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    const detail = body?.detail;
+    const message = Array.isArray(detail) ? detail[0]?.msg : detail;
+    throw new Error(typeof message === 'string' ? message : `Request failed (${res.status}).`);
+  }
   return res.json();
 }
 

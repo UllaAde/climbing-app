@@ -1,5 +1,7 @@
 import { notFound } from 'next/navigation';
+import Link from 'next/link';
 import BackButton from './BackButton';
+import styles from './detail.module.css';
 
 async function getEvent(slug) {
   try {
@@ -10,6 +12,32 @@ async function getEvent(slug) {
     return res.json();
   } catch {
     return null;
+  }
+}
+
+function distanceInKilometers(from, to) {
+  const radians = Math.PI / 180;
+  const latitudeDelta = (to.lat - from.lat) * radians;
+  const longitudeDelta = (to.lng - from.lng) * radians;
+  const angle = Math.sin(latitudeDelta / 2) ** 2
+    + Math.cos(from.lat * radians) * Math.cos(to.lat * radians)
+    * Math.sin(longitudeDelta / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(Math.min(1, angle)));
+}
+
+async function getNearbyAreas(event) {
+  try {
+    const response = await fetch('http://127.0.0.1:8000/api/events', { cache: 'no-store' });
+    if (!response.ok) return [];
+    const areas = await response.json();
+    return areas
+      .filter(area => area.slug !== event.slug && Number.isFinite(area.lat) && Number.isFinite(area.lng))
+      .map(area => ({ ...area, distance: distanceInKilometers(event, area) }))
+      .filter(area => area.distance <= 100)
+      .sort((a, b) => a.distance - b.distance || a.title.localeCompare(b.title))
+      .slice(0, 4);
+  } catch {
+    return [];
   }
 }
 
@@ -27,123 +55,75 @@ export default async function EventPage({ params }) {
   const event = await getEvent(params.slug);
   if (!event) notFound();
 
-  const isArea = event.type === 'climbing_area';
-  const locationParts = [event.country, event.region, event.location].filter(Boolean);
-  const locationLine = locationParts.length > 0 ? locationParts.join(' → ') : null;
-  const hasCoords = event.lat && event.lng;
+  const typeLabel = event.type === 'climbing_area' ? 'Climbing area' : 'Crag';
+  const location = [...new Set([event.location, event.region, event.country].filter(Boolean))].join(' \u00b7 ');
+  const hasCoords = Number.isFinite(event.lat) && Number.isFinite(event.lng);
+  const nearbyAreas = hasCoords ? await getNearbyAreas(event) : [];
+  const routes = event.routes_count == null
+    ? 'Unavailable'
+    : new Intl.NumberFormat('en').format(event.routes_count);
 
   return (
-    <main style={{ maxWidth: '900px', margin: '0 auto', padding: '3rem 2rem' }}>
-      <BackButton />
+    <main className={styles.guide}>
+      <BackButton className={styles.back} />
 
-      <article style={{
-        marginTop: '2rem',
-        background: '#1a1d27',
-        border: '1px solid #2a2f3d',
-        borderRadius: '20px',
-        padding: '2.5rem',
-        position: 'relative',
-        overflow: 'hidden',
-      }}>
-        <div style={{
-          position: 'absolute',
-          top: 0, left: 0, right: 0,
-          height: '4px',
-          background: 'linear-gradient(90deg, #f97316, transparent)',
-        }} />
+      <article className={styles.area}>
+        <header className={styles.heading}>
+          <p className={styles.type}>{typeLabel}</p>
+          <h1>{event.title}</h1>
+          {location && <p className={styles.location}>{location}</p>}
+        </header>
 
-        <span style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '0.4rem',
-          padding: '0.4rem 0.9rem',
-          background: 'rgba(249, 115, 22, 0.15)',
-          color: '#f97316',
-          borderRadius: '999px',
-          fontSize: '0.85rem',
-          fontWeight: 600,
-          marginBottom: '1.25rem',
-        }}>
-          {isArea ? ' Climbing Area' : ' Crag'}
-        </span>
-
-        <h1 style={{
-          fontSize: '2.75rem',
-          fontWeight: 800,
-          letterSpacing: '-0.03em',
-          lineHeight: 1.15,
-          marginBottom: '0.75rem',
-          background: 'linear-gradient(135deg, #e8eaed 0%, #f97316 100%)',
-          WebkitBackgroundClip: 'text',
-          WebkitTextFillColor: 'transparent',
-          backgroundClip: 'text',
-        }}>
-          {event.title}
-        </h1>
-
-        {locationLine && (
-          <p style={{ color: '#8b92a5', fontSize: '1.05rem', marginBottom: '1.5rem' }}>
-             {locationLine}
-          </p>
-        )}
-
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-          gap: '1rem',
-          margin: '2rem 0',
-          padding: '1.5rem',
-          background: '#0f1117',
-          borderRadius: '12px',
-        }}>
+        <dl className={styles.facts}>
           <div>
-            <div style={{ color: '#6b7280', fontSize: '0.8rem', marginBottom: '0.3rem' }}>Routes</div>
-            <div style={{ color: '#f97316', fontSize: '1.75rem', fontWeight: 700 }}>
-              {event.routes_count ?? 0}
-            </div>
+            <dt>Routes listed</dt>
+            <dd>{routes}</dd>
           </div>
-          <div>
-            <div style={{ color: '#6b7280', fontSize: '0.8rem', marginBottom: '0.3rem' }}>Type</div>
-            <div style={{ color: '#e8eaed', fontSize: '1.75rem', fontWeight: 700 }}>
-              {isArea ? 'Area' : 'Crag'}
+          {hasCoords && (
+            <div>
+              <dt>Coordinates</dt>
+              <dd>{event.lat.toFixed(4)}, {event.lng.toFixed(4)}</dd>
             </div>
-          </div>
-        </div>
+          )}
+        </dl>
 
-        <p style={{
-          fontSize: '1.1rem',
-          lineHeight: 1.8,
-          color: '#b8bcc8',
-          marginBottom: '2rem',
-        }}>
-          {event.description}
-        </p>
+        {event.description && <p className={styles.description}>{event.description}</p>}
 
         {hasCoords && (
-          <div style={{
-            width: '100%',
-            height: '300px',
-            borderRadius: '12px',
-            overflow: 'hidden',
-            border: '1px solid #2a2f3d',
-          }}>
+          <section className={styles.mapSection}>
+            <header className={styles.sectionHeading}>
+              <h2>Area map</h2>
+              <a href={`https://www.openstreetmap.org/?mlat=${event.lat}&mlon=${event.lng}#map=13/${event.lat}/${event.lng}`}>
+                Open in OpenStreetMap
+              </a>
+            </header>
             <iframe
+              className={styles.map}
               title={`Map of ${event.title}`}
-              width="100%"
-              height="100%"
-              frameBorder="0"
+              loading="lazy"
               src={`https://www.openstreetmap.org/export/embed.html?bbox=${event.lng - 0.05}%2C${event.lat - 0.05}%2C${event.lng + 0.05}%2C${event.lat + 0.05}&layer=mapnik&marker=${event.lat}%2C${event.lng}`}
-              style={{ border: 0 }}
             />
-          </div>
-        )}
-
-        {hasCoords && (
-          <p style={{ marginTop: '1rem', color: '#6b7280', fontSize: '0.85rem' }}>
-            Coordinates: {event.lat}, {event.lng}
-          </p>
+          </section>
         )}
       </article>
+
+      {nearbyAreas.length > 0 && (
+        <section className={styles.nearby}>
+          <h2>Nearby climbing areas</h2>
+          <p>Distances are measured in a straight line.</p>
+          <ul>
+            {nearbyAreas.map(area => (
+              <li key={area.slug}>
+                <Link href={`/events/${area.slug}`}>{area.title}</Link>
+                <span>{area.distance < 1 ? 'Less than 1 km' : `${Math.round(area.distance)} km`}</span>
+                {area.routes_count != null && (
+                  <span>{new Intl.NumberFormat('en').format(area.routes_count)} {area.routes_count === 1 ? 'route listed' : 'routes listed'}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <script
         type="application/ld+json"

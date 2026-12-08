@@ -16,10 +16,15 @@ function Layout({ children }) {
 }
 
 export default function App() {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(undefined);
 
   useEffect(() => {
-    auth.me().then(setUser).catch(() => setUser(null));
+    let active = true;
+    auth.me().then(
+      account => { if (active) setUser(current => current === undefined ? account : current); },
+      () => { if (active) setUser(current => current === undefined ? null : current); },
+    );
+    return () => { active = false; };
   }, []);
 
   return (
