@@ -3,6 +3,7 @@
     "/events/[slug]/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
+      "static/css/app/events/[slug]/page.css",
       "static/chunks/app/events/[slug]/page.js"
     ],
     "/layout": [
