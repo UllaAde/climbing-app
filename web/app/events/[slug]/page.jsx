@@ -140,7 +140,7 @@ export default async function EventPage({ params }) {
               latitude: event.lat,
               longitude: event.lng,
             } : undefined,
-          }),
+          }).replace(/</g, '\\u003c'),
         }}
       />
     </main>

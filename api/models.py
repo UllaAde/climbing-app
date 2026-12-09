@@ -6,7 +6,7 @@ from binascii import Error
 
 class AuthRequest(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(max_length=1024)
 
 class FavoriteRequest(BaseModel):
     event_id: int

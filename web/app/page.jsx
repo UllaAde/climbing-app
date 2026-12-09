@@ -74,7 +74,7 @@ export default async function EventPage({ params }) {
             '@type': 'TouristAttraction',
             name: event.title,
             description: event.description,
-          }),
+          }).replace(/</g, '\\u003c'),
         }}
       />
     </main>

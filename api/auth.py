@@ -1,6 +1,7 @@
 import bcrypt
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+from hmac import compare_digest, digest
 from os import getenv
 from secrets import token_urlsafe
 from jose import jwt, JWTError
@@ -26,16 +27,27 @@ def verify_password(password: str, hashed: str) -> bool:
     encoded = password.encode()
     return len(encoded) <= 72 and bcrypt.checkpw(encoded, hashed.encode())
 
-def create_token(user_id: int) -> str:
+def session_binding(password_hash: str) -> str:
+    return digest(SECRET.encode(), b"session-password:" + password_hash.encode(), "sha256").hex()
+
+
+def create_token(user_id: int, password_hash: str) -> str:
     payload = {
         "sub": str(user_id),
+        "binding": session_binding(password_hash),
         "exp": datetime.now(timezone.utc) + timedelta(days=7)
     }
     return jwt.encode(payload, SECRET, algorithm=ALGORITHM)
 
 def decode_token(token: str):
     try:
-        payload = jwt.decode(token, SECRET, algorithms=[ALGORITHM])
-        return int(payload["sub"])
-    except JWTError:
+        payload = jwt.decode(token, SECRET, algorithms=[ALGORITHM], options={"require_exp": True})
+        binding = payload.get("binding")
+        if isinstance(binding, str) and len(binding) == 64 and binding.isascii():
+            return int(payload["sub"]), binding
+    except (JWTError, KeyError, ValueError):
         return None
+
+
+def matches_password(binding: str, password_hash: str) -> bool:
+    return compare_digest(binding, session_binding(password_hash))

@@ -1,4 +1,6 @@
 from collections import defaultdict
+from os import getenv
+from secrets import compare_digest
 from sqlite3 import IntegrityError
 from threading import Lock
 from time import monotonic
@@ -10,15 +12,39 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from database import get_db, init_db
-from auth import SECURE_COOKIES, hash_password, verify_password, create_token, decode_token
+from auth import SECURE_COOKIES, hash_password, verify_password, create_token, decode_token, matches_password
 from models import AuthRequest, FavoriteRequest, ForumReplyRequest, ForumTopicRequest, PasswordChangeRequest, ProfileRequest
 from sync import fetch_events
 from typing import Optional
 
 app = FastAPI()
-registration_attempts = defaultdict(list)
-registration_lock = Lock()
-registration_window = 60
+auth_attempts = defaultdict(list)
+auth_lock = Lock()
+auth_window = 60
+auth_limits = {"/api/register": 5, "/api/login": 10, "/api/me/password": 5}
+default_origins = "" if SECURE_COOKIES else "http://localhost:5173,http://localhost:5174,http://localhost:3000"
+trusted_origins = [origin.strip() for origin in getenv("TRUSTED_ORIGINS", default_origins).split(",") if origin.strip()]
+sync_secret = getenv("SYNC_SECRET", "")
+if SECURE_COOKIES and not trusted_origins:
+    raise RuntimeError("Set TRUSTED_ORIGINS to your public HTTPS website origins.")
+
+
+@app.middleware("http")
+async def protect_api(request: Request, call_next):
+    origin = request.headers.get("origin")
+    if request.method not in {"GET", "HEAD", "OPTIONS"} and (
+        (origin is not None and origin not in trusted_origins)
+        or (origin is None and request.headers.get("sec-fetch-site") == "cross-site")
+    ):
+        response = JSONResponse(status_code=403, content={"detail": "Request origin is not allowed."})
+    else:
+        response = await call_next(request)
+    if request.url.path in {"/api/register", "/api/login", "/api/logout", "/api/favorites"} or request.url.path.startswith(
+        ("/api/me", "/api/forum/", "/api/favorites/")
+    ):
+        response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @app.exception_handler(RequestValidationError)
@@ -31,25 +57,26 @@ async def validation_error(request: Request, exc: RequestValidationError):
     return await request_validation_exception_handler(request, exc)
 
 
-def limit_registration(request: Request):
+def limit_auth_attempts(request: Request):
     client = request.client.host if request.client else "unknown"
-    with registration_lock:
+    path = request.scope["route"].path
+    with auth_lock:
         now = monotonic()
-        for address, attempts in list(registration_attempts.items()):
-            if now - attempts[-1] >= registration_window:
-                del registration_attempts[address]
-        attempts = registration_attempts[client]
-        attempts[:] = [attempt for attempt in attempts if now - attempt < registration_window]
-        if len(attempts) >= 5:
+        for key, attempts in list(auth_attempts.items()):
+            if now - attempts[-1] >= auth_window:
+                del auth_attempts[key]
+        attempts = auth_attempts[path, client]
+        attempts[:] = [attempt for attempt in attempts if now - attempt < auth_window]
+        if len(attempts) >= auth_limits[path]:
             raise HTTPException(
-                429, "Too many registration attempts. Try again in a minute.",
-                headers={"Retry-After": str(registration_window)},
+                429, "Too many attempts. Try again in a minute.",
+                headers={"Retry-After": str(auth_window)},
             )
         attempts.append(now)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:5174", "http://localhost:3000"],
+    allow_origins=trusted_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -71,7 +98,12 @@ def validate_new_password(password: str):
         raise HTTPException(422, "Use 8–20 characters with an uppercase letter, a lowercase letter, a number, and a symbol.")
 
 
-@app.post("/api/register", dependencies=[Depends(limit_registration)])
+def set_session_cookie(response: Response, user_id: int, password_hash: str):
+    token = create_token(user_id, password_hash)
+    response.set_cookie("token", token, httponly=True, samesite="lax", secure=SECURE_COOKIES)
+
+
+@app.post("/api/register", dependencies=[Depends(limit_auth_attempts)])
 def register(data: AuthRequest, response: Response):
     validate_new_password(data.password)
     password_hash = hash_password(data.password)
@@ -88,12 +120,11 @@ def register(data: AuthRequest, response: Response):
     finally:
         conn.close()
 
-    token = create_token(user_id)
-    response.set_cookie("token", token, httponly=True, samesite="lax", secure=SECURE_COOKIES)
+    set_session_cookie(response, user_id, password_hash)
     return {"ok": True}
 
 
-@app.post("/api/login")
+@app.post("/api/login", dependencies=[Depends(limit_auth_attempts)])
 def login(data: AuthRequest, response: Response):
     conn = get_db()
     user = conn.execute(
@@ -104,8 +135,7 @@ def login(data: AuthRequest, response: Response):
     if not user or not verify_password(data.password, user["password_hash"]):
         raise HTTPException(401, "Invalid email or password")
 
-    token = create_token(user["id"])
-    response.set_cookie("token", token, httponly=True, samesite="lax", secure=SECURE_COOKIES)
+    set_session_cookie(response, user["id"], user["password_hash"])
     return {"ok": True}
 
 
@@ -118,8 +148,16 @@ def logout(response: Response):
 def current_user(token: Optional[str] = Cookie(None)):
     if not token:
         raise HTTPException(401, "Not authenticated")
-    user_id = decode_token(token)
-    if not user_id:
+    session = decode_token(token)
+    if not session:
+        raise HTTPException(401, "Invalid token")
+    user_id, binding = session
+    conn = get_db()
+    try:
+        account = conn.execute("SELECT password_hash FROM users WHERE id = ?", (user_id,)).fetchone()
+    finally:
+        conn.close()
+    if not account or not matches_password(binding, account["password_hash"]):
         raise HTTPException(401, "Invalid token")
     return user_id
 
@@ -168,8 +206,8 @@ def update_profile(data: ProfileRequest, user_id: int = Depends(current_user)):
         conn.close()
 
 
-@app.put("/api/me/password")
-def change_password(data: PasswordChangeRequest, user_id: int = Depends(current_user)):
+@app.put("/api/me/password", dependencies=[Depends(limit_auth_attempts)])
+def change_password(data: PasswordChangeRequest, response: Response, user_id: int = Depends(current_user)):
     validate_new_password(data.new_password)
     if data.current_password == data.new_password:
         raise HTTPException(422, "Choose a password different from your current password.")
@@ -185,6 +223,7 @@ def change_password(data: PasswordChangeRequest, user_id: int = Depends(current_
             """, (new_hash, user_id, account["password_hash"]))
             if updated.rowcount != 1:
                 raise HTTPException(409, "Your password changed. Try again with your current password.")
+        set_session_cookie(response, user_id, new_hash)
         return {"ok": True}
     finally:
         conn.close()
@@ -247,7 +286,12 @@ def remove_favorite(event_id: int, user_id: int = Depends(current_user)):
 
 
 @app.post("/api/sync")
-async def sync():
+async def sync(request: Request):
+    if len(sync_secret) < 32:
+        raise HTTPException(404, "Not found")
+    authorization = request.headers.get("authorization", "")
+    if not compare_digest(authorization.encode(), f"Bearer {sync_secret}".encode()):
+        raise HTTPException(401, "Invalid sync credentials", headers={"WWW-Authenticate": "Bearer"})
     count = await fetch_events()
     return {"ok": True, "count": count}
 
