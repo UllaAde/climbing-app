@@ -1,0 +1,87 @@
+/*!******************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/next/dist/build/webpack/loaders/css-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[2]!./node_modules/next/dist/build/webpack/loaders/postcss-loader/src/index.js??ruleSet[1].rules[14].oneOf[7].use[3]!./app/emergency/emergency.module.css ***!
+  \******************************************************************************************************************************************************************************************************************************************************************************/
+.emergency_guide__6uSz1 {
+  --ink: #24291f;
+  --line: #c9c7b9;
+  --accent: #813c29;
+  --green: #304b38;
+  width: min(calc(100% - 2.5rem), 42rem);
+  margin-inline: auto;
+  padding: 0.6rem 0 3rem;
+  color: var(--ink);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.emergency_masthead__uxCGC { margin-bottom: 1.25rem; }
+
+.emergency_guide__6uSz1 h1, .emergency_guide__6uSz1 h2 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.emergency_guide__6uSz1 h1 { font-size: clamp(2.35rem, 7vw, 3.75rem); letter-spacing: -0.035em; }
+.emergency_guide__6uSz1 h2 { font-size: clamp(1.45rem, 4vw, 1.85rem); }
+.emergency_guide__6uSz1 a, .emergency_back__7tSgi { color: var(--green); text-underline-offset: 0.22em; }
+.emergency_guide__6uSz1 :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.emergency_back__7tSgi {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.9rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.emergency_callout__CxmV6 { border-block: 1px solid var(--line); padding-block: 0.9rem; }
+.emergency_contact__Vt3d6 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 1rem;
+}
+
+.emergency_contact__Vt3d6 .emergency_call__KFDBf {
+  display: inline-flex;
+  box-sizing: border-box;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  padding: 0.4rem 1rem;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.emergency_contact__Vt3d6 .emergency_call__KFDBf:hover { text-decoration: underline; }
+.emergency_callout__CxmV6 p, .emergency_section__fJp5i p, .emergency_section__fJp5i ol, .emergency_scenarios__kcq4V { margin: 0.65rem 0; }
+.emergency_callout__CxmV6 p:last-child { margin-bottom: 0; }
+.emergency_guide__6uSz1 :is(ul, ol) { margin: 0.65rem 0; padding-left: 1.3rem; }
+.emergency_section__fJp5i { margin-top: 1.5rem; }
+.emergency_section__fJp5i li + li { margin-top: 0.35rem; }
+.emergency_section__fJp5i > a { display: inline-block; font-size: 0.875rem; }
+
+.emergency_scenarios__kcq4V div + div { margin-top: 0.7rem; }
+.emergency_scenarios__kcq4V dt { font-weight: 700; }
+.emergency_scenarios__kcq4V dd { margin: 0.1rem 0 0; }
+
+@media (max-width: 28rem) {
+  .emergency_guide__6uSz1 { width: calc(100% - 2rem); }
+  .emergency_contact__Vt3d6 .emergency_call__KFDBf { width: 100%; }
+}
+
+@media print {
+  .emergency_guide__6uSz1 { width: auto; padding: 0; }
+  .emergency_back__7tSgi { display: none; }
+  .emergency_contact__Vt3d6 .emergency_call__KFDBf { color: #000; background: transparent; padding: 0; min-height: 0; }
+  .emergency_scenarios__kcq4V div { page-break-inside: avoid; break-inside: avoid; }
+}
+

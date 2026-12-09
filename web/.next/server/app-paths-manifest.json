@@ -1,3 +1,4 @@
 {
-  "/events/[slug]/page": "app/events/[slug]/page.js"
+  "/events/[slug]/page": "app/events/[slug]/page.js",
+  "/emergency/page": "app/emergency/page.js"
 }

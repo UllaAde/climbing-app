@@ -10,6 +10,12 @@
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
       "static/chunks/app/layout.js"
+    ],
+    "/emergency/page": [
+      "static/chunks/webpack.js",
+      "static/chunks/main-app.js",
+      "static/css/app/emergency/page.css",
+      "static/chunks/app/emergency/page.js"
     ]
   }
 }
