@@ -1,4 +1,4 @@
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import BaseModel, EmailStr, Field, StringConstraints, field_validator
 from base64 import b64decode
@@ -10,15 +10,6 @@ class AuthRequest(BaseModel):
 
 class FavoriteRequest(BaseModel):
     event_id: int
-
-
-class ForumReplyRequest(BaseModel):
-    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
-
-
-class ForumTopicRequest(ForumReplyRequest):
-    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
-    category: Literal["Climbing areas", "Equipment", "Trip planning", "General"]
 
 
 class ProfileRequest(BaseModel):

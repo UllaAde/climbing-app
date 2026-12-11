@@ -4,3 +4,4 @@ bcrypt
 python-jose[cryptography]
 httpx
 email-validator
+pillow>=12.2

@@ -56,7 +56,9 @@ export default function Login({ setUser }) {
       else await auth.login(email.trim(), password);
       const me = await auth.me();
       setUser(me);
-      navigate('/account');
+      const forumPath = state?.forumPath;
+      navigate(typeof forumPath === 'string' && /^\/forum(?:\/[1-9][0-9]{0,15})?$/.test(forumPath)
+        ? forumPath : '/account', { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {

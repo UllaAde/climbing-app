@@ -46,12 +46,34 @@ export const favorites = {
   remove: (eventId) => api(`/favorites/${eventId}`, { method: 'DELETE' }),
 };
 
+const forumTopics = '/forum/topics';
+function postPath(topicId, replyId) {
+  const topicPath = `${forumTopics}/${topicId}`;
+  return replyId == null ? topicPath : `${topicPath}/replies/${replyId}`;
+}
+
+function forumWrite(path, method, data) {
+  return api(path, { method, body: JSON.stringify(data) });
+}
+
 export const forum = {
-  list: () => api('/forum/topics'),
-  topic: id => api(`/forum/topics/${id}`),
-  create: topic => api('/forum/topics', { method: 'POST', body: JSON.stringify(topic) }),
-  reply: (id, body) => api(`/forum/topics/${id}/replies`, {
-    method: 'POST',
-    body: JSON.stringify({ body }),
-  }),
+  list: (filters, signal) => api(`${forumTopics}?${new URLSearchParams(filters)}`, { signal }),
+  topic: (id, { olderThan, focusReply, signal } = {}) => {
+    const params = new URLSearchParams();
+    if (olderThan) params.set('older_than', olderThan);
+    if (focusReply) params.set('focus_reply', focusReply);
+    return api(`${postPath(id)}?${params}`, { signal });
+  },
+  create: topic => forumWrite(forumTopics, 'POST', topic),
+  reply: (id, data) => forumWrite(`${postPath(id)}/replies`, 'POST', data),
+  edit: (id, replyId, data) => forumWrite(postPath(id, replyId), 'PUT', data),
+  remove: (id, replyId) => forumWrite(postPath(id, replyId), 'DELETE'),
+  helpful: (id, replyId, enabled) => forumWrite(`${postPath(id, replyId)}/helpful`, 'PUT', { enabled }),
+  report: (id, replyId, reason) => forumWrite(`${postPath(id, replyId)}/reports`, 'POST', { reason }),
+  photo: (id, replyId) => `${API}${postPath(id, replyId)}/photo`,
+  accept: (id, replyId) => forumWrite(`${postPath(id)}/accepted`, 'PUT', { reply_id: replyId }),
+  bookmark: (id, enabled) => forumWrite(`${postPath(id)}/bookmark`, 'PUT', { enabled }),
+  read: (id, revision) => forumWrite(`${postPath(id)}/read`, 'PUT', { revision }),
+  reports: () => api('/forum/reports'),
+  resolve: id => forumWrite(`/forum/reports/${id}/resolve`, 'PUT'),
 };

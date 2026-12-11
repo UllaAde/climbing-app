@@ -1,13 +1,22 @@
 import sqlite3
+from contextlib import closing
+from os import getenv
+
+from forum_migrations import migrate_forum
 
 def get_db(*, check_same_thread=True):
-    conn = sqlite3.connect("data.db", check_same_thread=check_same_thread)
+    conn = sqlite3.connect(getenv("CLIMBING_DB_PATH", "data.db"), check_same_thread=check_same_thread)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
 def init_db():
-    conn = get_db()
+    with closing(get_db()) as conn:
+        create_schema(conn)
+        migrate_forum(conn)
+
+
+def create_schema(conn):
     conn.executescript("""
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -64,5 +73,7 @@ def init_db():
 
         CREATE INDEX IF NOT EXISTS forum_replies_topic_idx ON forum_replies (topic_id);
     """)
-    conn.commit()
-    conn.close()
+
+
+if __name__ == "__main__":
+    init_db()

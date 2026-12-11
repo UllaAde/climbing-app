@@ -41,9 +41,9 @@ export default function Header({ user, setUser }) {
         <NavLink to="/" end onClick={closeMenu}>Catalog</NavLink>
         <NavLink to="/weather" onClick={closeMenu}>Weather</NavLink>
         <a href="/emergency" onClick={closeMenu}>Emergency</a>
+        <NavLink to="/forum" onClick={closeMenu}>Forum</NavLink>
         {user ? (
           <>
-            <NavLink to="/forum" onClick={closeMenu}>Forum</NavLink>
             <NavLink to="/account" onClick={closeMenu}>Account</NavLink>
             <button onClick={logout}>Log out</button>
           </>
